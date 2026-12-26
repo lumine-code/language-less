@@ -1,3 +1,5 @@
+const { describe, beforeEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 const path = require("path");
 
 describe("Less Tree-sitter grammar", () => {
@@ -7,23 +9,25 @@ describe("Less Tree-sitter grammar", () => {
 
   it("selects the Wasm grammar and passes the shared grammar checks", async () => {
     const grammar = lumine.grammars.grammarForScopeName("source.css.less");
-    expect(grammar.constructor.name).toBe("TreeSitterGrammar");
-    expect(grammar.fileTypes).toEqual(["less"]);
+    assert.equal(grammar.constructor.name, "TreeSitterGrammar");
+    assert.deepEqual(grammar.fileTypes, ["less"]);
 
-    await runGrammarTests(path.join(__dirname, "fixtures", "grammar.less"), /\/\//);
+    await runGrammarTests(path.join(__dirname, "../../spec/fixtures", "grammar.less"), /\/\//);
   });
 
   it("opens the representative sample and provides structural editing", async () => {
-    const editor = await lumine.workspace.open(path.join(__dirname, "fixtures", "sample.less"));
+    const editor = await lumine.workspace.open(
+      path.join(__dirname, "../../spec/fixtures", "sample.less"),
+    );
     await editor.languageMode.ready;
 
-    expect(editor.getGrammar().constructor.name).toBe("TreeSitterGrammar");
-    expect(editor.getGrammar().scopeName).toBe("source.css.less");
+    assert.equal(editor.getGrammar().constructor.name, "TreeSitterGrammar");
+    assert.equal(editor.getGrammar().scopeName, "source.css.less");
 
     editor.setText(".card {\n  color: red;\n}\n");
     await editor.languageMode.ready;
-    expect(editor.isFoldableAtBufferRow(0)).toBe(true);
-    expect(editor.suggestedIndentForBufferRow(1)).toBe(1);
+    assert.equal(editor.isFoldableAtBufferRow(0), true);
+    assert.equal(editor.suggestedIndentForBufferRow(1), 1);
   });
 
   it("highlights Less variables, selectors, mixins, functions, and properties", async () => {
@@ -41,17 +45,17 @@ describe("Less Tree-sitter grammar", () => {
       return editor.scopeDescriptorForBufferPosition(point).getScopesArray();
     };
 
-    expect(scopesAt("@tone")).toContain("variable.other.less");
-    expect(scopesAt(".rounded", 1)).toContain("entity.name.function.mixin.less");
-    expect(scopesAt("border-radius")).toContain("support.type.property-name.less");
-    expect(scopesAt(".card", 1)).toContain("entity.other.attribute-name.class.less");
-    expect(scopesAt("darken")).toContain("support.function.misc.less");
+    assert.ok(scopesAt("@tone").includes("variable.other.less"));
+    assert.ok(scopesAt(".rounded", 1).includes("entity.name.function.mixin.less"));
+    assert.ok(scopesAt("border-radius").includes("support.type.property-name.less"));
+    assert.ok(scopesAt(".card", 1).includes("entity.other.attribute-name.class.less"));
+    assert.ok(scopesAt("darken").includes("support.function.misc.less"));
   });
 
   it("combines static comment annotations with descendant-based url() content", async () => {
     const fs = require("fs");
     for (const name of ["language-hyperlink", "language-todo"]) {
-      const sibling = path.resolve(__dirname, "..", "..", name);
+      const sibling = path.resolve(__dirname, "../../..", name);
       await lumine.packages.activatePackage(fs.existsSync(sibling) ? sibling : name);
     }
     const editor = await lumine.workspace.open();
@@ -64,12 +68,13 @@ describe("Less Tree-sitter grammar", () => {
     await editor.languageMode.ready;
     await editor.languageMode.atGrammarSettlement();
     const layers = editor.languageMode.getAllInjectionLayers();
-    expect(layers.filter((layer) => layer.grammar.scopeName === "text.todo").length).toBe(1);
-    expect(layers.filter((layer) => layer.grammar.scopeName === "text.hyperlink").length).toBe(2);
+    assert.equal(layers.filter((layer) => layer.grammar.scopeName === "text.todo").length, 1);
+    assert.equal(layers.filter((layer) => layer.grammar.scopeName === "text.hyperlink").length, 2);
     const urlLayer = layers.find((layer) => layer.getCurrentRanges()[0]?.start.row === 1);
-    expect(urlLayer.getCurrentRanges().map((range) => editor.getTextInBufferRange(range))).toEqual([
-      "https://example.com/theme.css",
-    ]);
+    assert.deepEqual(
+      urlLayer.getCurrentRanges().map((range) => editor.getTextInBufferRange(range)),
+      ["https://example.com/theme.css"],
+    );
     editor.destroy();
   });
 });
